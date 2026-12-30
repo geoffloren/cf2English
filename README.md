@@ -130,7 +130,6 @@ node server.js
 │  ├─ three.module.js / GLTFLoader.js / SkeletonUtils.js 等  # 随仓库附带的 Three.js 运行库
 │  └─ style.css / station.css  # 大厅、HUD、答题与仓库样式
 ├─ assets/                   # 3D 模型、贴图、头像、武器缩略图、地图预览、BGM 与音效
-├─ ar-tag/                   # 「光点 · AR 对战」试玩子项目
 ├─ credits.html              # 第三方素材署名与许可说明
 ├─ package.json              # Vite 开发脚本与依赖声明
 ├─ server.js                 # 零依赖 Node.js 静态文件服务器（端口 4173）
@@ -138,23 +137,6 @@ node server.js
 ├─ 进阶预览.jpg / 佣兵武器进阶路线.png  # 玩法预览图
 └─ 枪支视频素材/、枪支视频素材.zip      # 参考素材
 ```
-
-## 光点 · AR 对战（`ar-tag/`）
-
-仓库中的 `ar-tag/` 是一个独立的 Android AR 试玩子项目：
-
-- 已提供可直接安装体验的试玩包 [`ar-tag/光点-AR-试玩.apk`](./ar-tag/光点-AR-试玩.apk)，以及界面截图 [`ar-tag/试玩界面.png`](./ar-tag/试玩界面.png)。
-- **练习场**：在屏幕中移动的标记经过准星时，点击「触发」或按 `空格` / `K` / 手柄 `A`。
-- **摄像头模式**：使用另一台设备打开或打印「玩家标记」中的青色/紫色双色标记，对准标记中间并按触发。Android 版通过 WebView 提供浏览器界面与摄像头权限。
-- 源码位于 `ar-tag/web/`（网页界面与标记识别）和 `ar-tag/android/`（Android 资源、Manifest 与 `MainActivity.java`）。
-
-如需重新打包 APK，可使用 [`ar-tag/build.ps1`](./ar-tag/build.ps1)。该脚本依赖外部 JDK 与 Android 构建工具，可通过 `-JavaHome`、`-BuildTools`、`-PlatformJar` 参数传入；例如：
-
-```powershell
-pwsh -File .\ar-tag\build.ps1 -JavaHome <JDK目录> -BuildTools <Android Build-Tools目录> -PlatformJar <android.jar路径>
-```
-
-`ar-tag/.build/` 是本地构建工具链和缓存目录，已在 `.gitignore` 中排除；重新构建时脚本会在本地自动生成试用签名密钥。仓库中的试玩 APK 是预先构建的演示产物。
 
 ## 素材与许可
 

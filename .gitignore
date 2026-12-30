@@ -2,6 +2,5 @@
 .jianying-runtime/
 .jianying-skill-unpacked/
 
-# Local Android build toolchain and temporary build output (recreated by build.ps1)
-ar-tag/.build/
-
+# Local AR prototype (kept on disk, excluded from version control)
+ar-tag/
