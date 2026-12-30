@@ -1,0 +1,7 @@
+# Local runtime data (not part of the project)
+.jianying-runtime/
+.jianying-skill-unpacked/
+
+# Local Android build toolchain and temporary build output (recreated by build.ps1)
+ar-tag/.build/
+

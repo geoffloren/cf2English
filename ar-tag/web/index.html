@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#131917">
+  <title>光点 · AR 对战</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><div><h1>光点</h1><span>AR 对战</span></div></div>
+      <button class="quiet" id="show-card">玩家标记 ↗</button>
+    </header>
+    <nav class="modes" aria-label="游戏模式">
+      <button id="practice" aria-pressed="true">练习场</button>
+      <button id="camera" aria-pressed="false">摄像头</button>
+    </nav>
+    <section id="view" class="view" aria-label="取景区">
+      <video id="video" autoplay playsinline muted hidden></video>
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="frame" aria-hidden="true"></div>
+      <div class="view-top"><span id="view-mode" class="chip">练习场</span><span id="counter" class="chip">01 / 01</span></div>
+      <div id="reticle" class="reticle" aria-hidden="true"><i></i></div>
+      <div id="view-message" class="view-message" hidden></div>
+      <div id="view-hint" class="view-hint">等标记经过准星，再按触发键</div>
+    </section>
+    <section class="controls" aria-label="游戏控制">
+      <div class="status" role="status"><span id="status-dot" class="dot"></span><div><strong id="status-title">等待瞄准</strong><p id="status-detail">按键才会判定命中</p></div><span id="attempts" class="attempts">0 次触发</span></div>
+      <button class="primary" id="trigger"><span aria-hidden="true">⊙</span> 触发</button>
+      <p class="input-hint">外接按键 · 空格 / K / 手柄 A</p>
+    </section>
+  </main>
+  <dialog id="card-dialog">
+    <div class="card-panel">
+      <header><h2>玩家标记</h2><button id="close-card" class="quiet" aria-label="关闭">✕</button></header>
+      <canvas id="card" width="640" height="400" aria-label="青色与紫色玩家标记"></canvas>
+      <p>让另一台设备打开这张图，或保存后彩印。用摄像头模式对准两色标记中间，再按触发。</p>
+      <div class="card-actions"><button id="save-card" class="quiet">保存图片</button><button id="use-camera" class="primary">打开摄像头</button></div>
+      <p id="card-feedback" role="status" hidden></p>
+    </div>
+  </dialog>
+</body>
+</html>
