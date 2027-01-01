@@ -14,6 +14,7 @@ const mapFinishes={depot:['brick'],ruins:['paving','sandstone'],excavation:['roc
 export async function loadRefinedArt(mapId,weapon){
   const rigs=new Set(tuning.map(profile=>profile.rig));
   const files=new Set([...rigs,'brute',...zombieAppearances,'carbine',gunFamilies[weapon.shape]]);
+  if(weapon.id==='awp')files.add('awp');
   const finishes=['concrete','metal','wood',...mapFinishes[mapId]];
   const textures=finishes.flatMap(name=>{
     const channels=['color','normal'];
@@ -36,6 +37,7 @@ export async function loadRefinedArt(mapId,weapon){
   for(const result of await Promise.allSettled(jobs)){
     if(result.status==='rejected')console.warn('写实素材加载失败，使用备用模型',result.reason);
   }
+  if(weapon.id==='awp'&&!models.awp)throw Error('AWP 模型加载失败');
   const fallback=[];
   if([...rigs].some(id=>!models[id]))fallback.push('soldier');
   if(!models.brute||zombieAppearances.some(id=>!models[id]))fallback.push('zombie');
@@ -105,6 +107,35 @@ function weaponTint(source,weapon){
 }
 
 export function createDetailedWeapon(weapon,firstPerson){
+  if(weapon.id==='awp'){
+    // Keep the existing sniper hand rig, replacing its rifle at the grip.
+    const arms=firstPerson&&models.marksman?createDetailedWeapon({...weapon,id:'marksman'},true):null;
+    const root=arms||new T.Group();
+    root.name='awp';
+    root.getObjectByName('Gun_m24')?.removeFromParent();
+    const body=models.awp.scene.clone();
+    const mount=new T.Group();
+    mount.scale.setScalar(.0062);
+    mount.position.set(.0155,.076,0);
+    mount.add(body);
+    root.add(mount);
+    const tip=new T.Object3D();
+    tip.name='muzzle';
+    tip.position.set(-2.505,.93,-168);
+    mount.add(tip);
+    const bolt=new T.Group();
+    bolt.name='awp-bolt';
+    root.add(bolt);
+    // The original GLB stores the bolt and handle under node 24.
+    const action=body.getObjectByName('AWP_Action');
+    if(action)bolt.attach(action);
+    const shell=new T.Mesh(new T.CylinderGeometry(.006,.007,.046,12),new T.MeshStandardMaterial({color:0xeaba54,metalness:.75,roughness:.32}));
+    shell.name='awp-case';
+    shell.visible=false;
+    root.add(shell);
+    root.userData.viewPosition=[.19,-.285,-.43];
+    return root;
+  }
   const asset=models[gunFamilies[weapon.shape]];
   if(!asset)return null;
   const source=cloneSkeleton(asset.scene);

@@ -143,6 +143,7 @@ export function enableCombatAudio() {
 const sounds={
     shot:[.21,1100,.49,145,42,.19],
     shotLight:[.13,1730,.37,200,61,.13],
+    shotSniper:[.56,1260,.68,148,29,.36],
     shotHeavy:[.28,870,.59,112,33,.27],
     shotScatter:[.23,1210,.56,116,35,.22],
     shotRotary:[.21,1590,.42,176,66,.20],

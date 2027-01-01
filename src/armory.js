@@ -74,8 +74,9 @@ export function mountArmory(lobby){
     dialog.querySelector('.armory-spec-title h3').textContent=preview.name;
     dialog.querySelector('.armory-spec-title span').textContent=preview.collection?'典藏 / '+preview.type:preview.type;
     dialog.querySelector('.armory-role').textContent=preview.role+' · '+preview.finish;
+    dialog.querySelector('.armory-loadout .armory-strip span').textContent=preview.id==='awp'?'武器预览':'角色预览';
     hero.src='/assets/roster/'+preview.id+'.webp';
-    hero.alt='角色手持'+preview.name;
+    hero.alt=(preview.id==='awp'?'武器预览':'角色手持')+preview.name;
     dialog.querySelector('.weapon-inset').src=thumbnail(preview);
     const stats={
       damage:preview.pellets?preview.damage+' × '+preview.pellets:preview.damage,

@@ -9,6 +9,7 @@ export const weapons = [
   {id:'wasp',name:'胡蜂 SM-42',type:'冲锋枪',role:'高射速扫射',capacity:42,damage:66,interval:.061,reload:1.05,recoil:.75,spread:.032,range:29,auto:true,shape:'pdw',shell:0x71674b,accent:0xc0944f,finish:'深橄榄色'},
   {id:'hammer',name:'破门 SG-8',type:'霰弹枪',role:'近距离击退',capacity:8,damage:47,pellets:7,interval:.61,reload:1.58,recoil:1.56,spread:.115,range:20,auto:false,shape:'pump',shell:0x63483b,accent:0xa27848,finish:'棕铁'},
   {id:'anvil',name:'铁砧 MG-60',type:'轻机枪',role:'据点火力',capacity:60,damage:95,interval:.087,reload:2.18,recoil:1.12,spread:.021,range:52,auto:true,shape:'support',shell:0x66715b,accent:0xaa9c63,finish:'军绿'},
+  {id:'awp',name:'AWP 狙击枪',type:'精确步枪',role:'右键开镜 · 单发拉栓',capacity:5,damage:480,interval:1.35,reload:2.65,recoil:1.85,spread:.019,range:105,auto:false,shape:'long',shell:0x505841,accent:0x929b82,finish:'消音型',zoom:4},
   {id:'watcher',name:'望塔 MR-12',type:'精确步枪',role:'远距单发',capacity:12,damage:238,interval:.41,reload:1.51,recoil:1.45,spread:.002,range:89,auto:false,shape:'long',shell:0x67737a,accent:0xa2bfc1,finish:'灰蓝'}
 ];
 

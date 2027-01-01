@@ -121,6 +121,7 @@ const prepareSeconds=15, respawnSeconds=3, initialMothers=2, pointsPerHit=10;
 const study={correct:0,total:0};
 const quiz=createEnglishChallenge(hud,{
   onOpen(){
+    setScope(false);
     keys.clear();
     mouseDown=false;
     hud.classList.add('quiz-active');
@@ -169,6 +170,31 @@ let player, actors, active = false, ended = false, mouseDown = false, starting =
 let yaw, pitch, phase, timer, ammo, reload, cooldown, recoil, slashTime, slashSide, feedTime, lastFrame, stride;
 let attackSide = 1, shotsFired=0, mutationTime=0, hitKick=0;
 let lastCountdown=-1, startPulse=0, hitScore=0, remainingAppearances=[], weaponLevel=0;
+
+let scoped=false, bolt=null, casing=null;
+function setScope(enabled){
+  if(scoped===enabled)return;
+  scoped=enabled;
+  hud.classList.toggle('scoped',enabled);
+  camera.fov=enabled?THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(69/2))/roundWeapon.zoom)):69;
+  camera.updateProjectionMatrix();
+}
+
+function cycleBolt(previous){
+  const time=roundWeapon.interval-cooldown;
+  const prior=roundWeapon.interval-previous;
+  const pull=THREE.MathUtils.clamp((time-.22)/.28,0,1);
+  const push=THREE.MathUtils.clamp((time-.64)/.32,0,1);
+  bolt.position.z=(pull-push)*.084;
+  if(prior<.34&&time>=.34)combatSound('reload',.83);
+  if(prior<.96&&time>=.96)combatSound('loaded',.74);
+  const t=time-.41;
+  casing.visible=t>=0&&t<.57;
+  if(casing.visible){
+    casing.position.set(.035+t*1.25,.08+1.22*t-3.6*t*t,.03-t*.36);
+    casing.rotation.set(12*t,0,1+17*t);
+  }
+}
 
 function actorAt(name, position, local = false) {
   const actor = {
@@ -403,6 +429,7 @@ function convertToZombie(actor,isMother) {
     reload=0;
     cooldown=.32;
     recoil=0;
+    setScope(false);
     gun.visible=false;
     claws=actor.mother?clawVariants.mother:clawVariants.standard;
     claws.arms.visible=true;
@@ -623,6 +650,8 @@ function playAttack() {
   camera.getWorldDirection(aim);
   if(player.human){
     if(!ammo){if(mouseDown)startReload();return;}
+    const precision=scoped;
+    setScope(false);
     ammo--;
     cooldown=roundWeapon.interval;
     recoil=roundWeapon.recoil;
@@ -630,14 +659,14 @@ function playAttack() {
     const muzzle=effects.fire(camera,muzzleAnchor.getWorldPosition(new THREE.Vector3()),roundWeapon.recoil,style.tint??roundWeapon.flash);
     const showTracer=shotsFired++%3===0||!roundWeapon.auto;
     const sound=roundWeapon.type==='冲锋枪'?'shotLight':roundWeapon.recoil>1.2?'shotHeavy':'shot';
-    combatSound(style.sound??sound,.83);
+    combatSound(style.sound??(roundWeapon.zoom?'shotSniper':sound),.83);
     const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
     const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
     const hits=new Map();
     let wallImpact=null, trail=null;
     const pellets=roundWeapon.pellets??1;
     for(let i=0;i<pellets;i++){
-      const spread=pellets>1&&i===0?0:roundWeapon.spread;
+      const spread=precision||(pellets>1&&i===0)?0:roundWeapon.spread;
       const angle=Math.random()*Math.PI*2;
       const radius=Math.sqrt(Math.random())*spread;
       const direction=aim.clone().addScaledVector(right,Math.cos(angle)*radius)
@@ -708,6 +737,7 @@ function playAttack() {
 
 function startReload(){
   if(active && player.human && ammo<roundWeapon.capacity && reload===0){
+    setScope(false);
     reload=roundWeapon.reload;
     combatSound('reload',.64);
   }
@@ -953,7 +983,7 @@ function render(){
   renderer.clear();
   renderer.render(scene,camera);
   renderer.clearDepth();
-  if(!player.down)renderer.render(viewScene,viewCamera);
+  if(!player.down&&!scoped)renderer.render(viewScene,viewCamera);
 }
 
 // Keep the target clamped even between frames so reversing at the limit is immediate.
@@ -986,7 +1016,9 @@ function frame(now){
   }
   updateLook(dt);
   timer-=elapsed;
+  const previousCooldown=cooldown;
   cooldown=Math.max(0,cooldown-elapsed);
+  if(bolt&&player.human&&previousCooldown>0)cycleBolt(previousCooldown);
   if(reload>0){
     reload=Math.max(0,reload-elapsed);
     if(reload===0){
@@ -1046,6 +1078,8 @@ function finish(label){
 }
 
 function releaseRound(){
+  setScope(false);
+  bolt=casing=null;
   cancelAnimationFrame(animation);
   quiz.reset();
   hud.classList.remove('quiz-active');
@@ -1149,6 +1183,8 @@ function reset(){
   gunHome=new THREE.Vector3(...(weaponModel.userData.viewPosition??[.32,-.31,-.65]));
   gun.position.copy(gunHome);
   gun.add(weaponModel);
+  bolt=weaponModel.getObjectByName('awp-bolt');
+  casing=weaponModel.getObjectByName('awp-case');
   muzzleAnchor=weaponModel.getObjectByName('muzzle');
   clawVariants={standard:makeClaws(),mother:makeClaws(true)};
   claws=clawVariants.standard;
@@ -1180,7 +1216,7 @@ function reset(){
   byId('feed').textContent='';
   camera.position.copy(player.position).add(new THREE.Vector3(0,actorSize(player).eye,0));
   byId('overlayTitle').textContent='准备进入战场';
-  byId('overlayText').innerHTML=originalInstructions;
+  byId('overlayText').innerHTML=originalInstructions+(roundWeapon.zoom?'<br>AWP · 右键切换 4 倍镜 · 开火自动退镜':'');
   resumeButton.textContent='进入战场　›';
   lastFrame=performance.now();
   refreshHUD();
@@ -1237,6 +1273,7 @@ document.addEventListener('pointerlockchange',()=>{
   cancelAnimationFrame(animation);
   active=!!renderer && document.pointerLockElement===renderer.domElement;
   resetLook();
+  if(!active)setScope(false);
   music.volume=active ? .10 : .26;
   keys.clear();
   mouseDown=false;
@@ -1262,8 +1299,9 @@ document.addEventListener('pointermove',event=>{
     lastMotion=timeStamp;
     const limit=Math.min(560,180+gap*22);
     if(!Number.isFinite(dx+dy)||Math.max(Math.abs(dx),Math.abs(dy))>limit)continue;
-    targetYaw-=dx*.002;
-    targetPitch=THREE.MathUtils.clamp(targetPitch-dy*.002,-1.45,1.45);
+    const sensitivity=scoped ? .002/roundWeapon.zoom : .002;
+    targetYaw-=dx*sensitivity;
+    targetPitch=THREE.MathUtils.clamp(targetPitch-dy*sensitivity,-1.45,1.45);
   }
 });
 document.addEventListener('keydown',event=>{
@@ -1280,7 +1318,13 @@ document.addEventListener('keydown',event=>{
   if(event.code==='KeyR')startReload();
 });
 document.addEventListener('keyup',event=>keys.delete(event.code));
+game.addEventListener('contextmenu',event=>{if(active)event.preventDefault();});
 document.addEventListener('mousedown',event=>{
+  if(event.button===2&&active&&roundWeapon.zoom&&player.human&&!quiz.active&&!player.down&&!reload&&!cooldown){
+    setScope(!scoped);
+    combatSound('select',.42);
+    return;
+  }
   if(event.button!==0||!active)return;
   if(quiz.active){quiz.shoot();return;}
   mouseDown=true;playAttack();

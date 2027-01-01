@@ -1,27 +1,4 @@
-const words=[
-  {en:'you',zh:'你；你们',wrong:['我；我们','他；他们']},
-  {en:'apple',zh:'苹果',wrong:['梨','葡萄'],spell:true},
-  {en:'water',zh:'水',wrong:['牛奶','果汁'],spell:true},
-  {en:'book',zh:'书',wrong:['笔','书包'],spell:true},
-  {en:'window',zh:'窗户',wrong:['门','墙']},
-  {en:'friend',zh:'朋友',wrong:['老师','学生'],spell:true},
-  {en:'green',zh:'绿色',wrong:['黄色','蓝色'],spell:true},
-  {en:'run',zh:'跑',wrong:['坐','跳']},
-  {en:'bread',zh:'面包',wrong:['米饭','面条'],spell:true},
-  {en:'today',zh:'今天',wrong:['昨天','明天']},
-  {en:'music',zh:'音乐',wrong:['绘画','电影'],spell:true},
-  {en:'chair',zh:'椅子',wrong:['桌子','床'],spell:true},
-  {en:'open',zh:'打开',wrong:['关闭','停止']},
-  {en:'night',zh:'夜晚',wrong:['早晨','中午'],spell:true},
-  {en:'happy',zh:'开心的',wrong:['生气的','疲惫的'],spell:true},
-  {en:'flower',zh:'花',wrong:['树','草']},
-  {en:'school',zh:'学校',wrong:['医院','商店'],spell:true},
-  {en:'small',zh:'小的',wrong:['重的','长的'],spell:true},
-  {en:'orange',zh:'橙子',wrong:['香蕉','草莓'],spell:true},
-  {en:'cold',zh:'冷的',wrong:['热的','亮的']},
-  {en:'pencil',zh:'铅笔',wrong:['尺子','橡皮'],spell:true},
-  {en:'family',zh:'家庭',wrong:['城市','公园']}
-];
+import { words } from './english-words.js';
 
 function shuffle(items,random){
   const copies=[...items];
@@ -32,25 +9,51 @@ function shuffle(items,random){
   return copies;
 }
 
+const progressKey='quarantine.english.v1';
+
 export function questionDeck(random=Math.random){
-  const spellingWords=words.filter(item=>item.spell);
-  let turn=0, meanings=[],spellings=[];
-  return {
-    reset(){turn=0;meanings=[];spellings=[];},
-    next(){
-      const spelling=spellingWords.length>0&&turn++%2===1;
-      let word;
-      if(spelling){
-        if(!spellings.length)spellings=shuffle(spellingWords,random);
-        word=spellings.pop();
-      }else{
-        if(!meanings.length)meanings=shuffle(words,random);
-        word=meanings.pop();
-      }
-      const values=spelling?[...word.en]:[word.zh,...word.wrong];
-      return {spelling,word,targets:shuffle(values.map((value,index)=>({value,id:index})),random)};
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(progressKey));}catch{}
+  const history=new Map();
+  for(const {en} of words){
+    const entry=saved?.words?.[en];
+    if(Number.isSafeInteger(entry?.due)&&entry.due>=0&&[0,1,2,3].includes(entry.streak)){
+      history.set(en,entry);
     }
-  };
+  }
+  let round=Number.isSafeInteger(saved?.round)&&saved.round>=0?saved.round:0;
+  const recent=Array.isArray(saved?.recent)?saved.recent.slice(-12):[];
+  function save(){
+    try{
+      localStorage.setItem(progressKey,JSON.stringify({round,recent,words:Object.fromEntries(history)}));
+    }catch{
+      // Private browsing or full storage: keep the current session in memory.
+    }
+  }
+  function next(){
+    // Share the draw pool across both modes. Advance past empty review rounds.
+    const due=word=>history.get(word.en)?.due??0;
+    const fresh=words.filter(word=>!recent.includes(word.en));
+    const candidates=fresh.length?fresh:words;
+    round=Math.max(round,Math.min(...candidates.map(due)));
+    const pool=candidates.filter(word=>due(word)<=round);
+    const word=pool[Math.floor(random()*pool.length)];
+    const spelling=!!word.spell&&random()<.5;
+    const values=spelling?[...word.en]:[word.zh,...word.wrong];
+    const streak=history.get(word.en)?.streak??0;
+    history.set(word.en,{streak,due:round+1});
+    recent.push(word.en);
+    if(recent.length>12)recent.shift();
+    save();
+    return {spelling,word,targets:shuffle(values.map((value,index)=>({value,id:index})),random)};
+  }
+  function record(question,correct){
+    const key=question.word.en;
+    const streak=correct?Math.min(3,history.get(key).streak+1):0;
+    history.set(key,{streak,due:round+(streak===3?3:1)});
+    save();
+  }
+  return {next,record};
 }
 
 const meaningSeconds=10, spellingSeconds=20;
@@ -161,6 +164,7 @@ export function createEnglishChallenge(hud,{onShot,onResult,onOpen,onLetter,onUr
   function finish(correct,reason){
     if(!stage||stage.result)return;
     const {question,copy}=stage;
+    deck.record(question,correct);
     const revealOrder=question.spelling&&!correct;
     stage.result={correct,remaining:correct?1.30:revealOrder?3.4:2.15};
     board.classList.add('settled');
@@ -243,7 +247,6 @@ export function createEnglishChallenge(hud,{onShot,onResult,onOpen,onLetter,onUr
   function reset(){
     stage=null;
     queued.length=0;
-    deck.reset();
     board.classList.add('hidden');
     board.classList.remove('succeeded');
   }
