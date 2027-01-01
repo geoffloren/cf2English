@@ -4,8 +4,9 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { clone as cloneSkeleton } from './SkeletonUtils.js';
 import { addAimedWalk } from './character-fit.js';
 
+import { prepareImportedZombie } from './imported-zombies.js';
 const models={};
-export const zombieAppearances=['zombie-walker','zombie-runner','zombie-rotten'];
+export const zombieAppearances=['zombie-walker','zombie-runner','zombie-rotten','zombie-shambler','zombie-hollow'];
 export const refinedTextures={};
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const textureLoader=new T.TextureLoader();
@@ -15,7 +16,7 @@ export async function loadRefinedArt(mapId,weapon){
   const rigs=new Set(tuning.map(profile=>profile.rig));
   const files=new Set([...rigs,'brute',...zombieAppearances,'carbine',gunFamilies[weapon.shape]]);
   if(weapon.id==='awp')files.add('awp');
-  const finishes=['concrete','metal','wood',...mapFinishes[mapId]];
+  const finishes=['concrete','metal','wood',...(mapFinishes[mapId]??[])];
   const textures=finishes.flatMap(name=>{
     const channels=['color','normal'];
     if(name==='sandstone'||name==='rock')channels.push('roughness');
@@ -23,7 +24,8 @@ export async function loadRefinedArt(mapId,weapon){
   });
   const jobs=[];
   for(const id of files){
-    if(!models[id])jobs.push(loader.loadAsync('/assets/refined/'+id+'.glb').then(asset=>{models[id]=asset;}));
+    if(!models[id])jobs.push(loader.loadAsync('/assets/refined/'+id+'.glb').then(asset=>{if(id==='zombie-hollow'||id==='zombie-shambler')prepareImportedZombie(asset,id);
+      models[id]=asset;}));
   }
   for(const id of textures){
     if(refinedTextures[id])continue;
@@ -325,7 +327,7 @@ export function detailedActor(index,isHuman,isMother,height,zombieAppearance){
   const fit=new T.Group();
   fit.name=isHuman?(source===base?'operator-rig':palette.rig):source===models.brute?'brute':zombieAppearances.find(id=>models[id]===source);
   const antenna=isHuman&&palette.rig==='radio-operator'?.28:0;
-  const scale=(isHuman?height:height*.96)/Math.max(.9,size.y-antenna);
+  const scale=(isHuman?height:height*.96)/Math.max(.001,size.y-antenna);
   fit.scale.setScalar(scale);
   fit.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   fit.add(model);

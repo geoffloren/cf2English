@@ -145,3 +145,5 @@ html:has(.armory[open]),body:has(.armory[open]){overflow:hidden}
  .armory-spec-title h3{font-size:1.1em}
  .armory-spec-title span{font-size:10px}
 }
+
+.station .map-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:8em;overflow-y:auto}.station .map-choice{min-width:0}

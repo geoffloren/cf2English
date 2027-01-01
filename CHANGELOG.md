@@ -2,6 +2,42 @@
 
 本项目遵循语义化版本号；当前版本以 `package.json` 中的 `version` 为准。
 
+## v1.2.0 · 2027-01-01
+
+### 新增
+
+- **三张导入地图**
+  - 环形基地（`ring`）：工业环形设施场景。
+  - 战时运河城（`canal`）：二战城市街区场景。
+  - 欧陆球场（`stadium`）：足球场与看台场景，带专用可攀爬平台。
+  - 地图选择器从 3 张扩展为 **6 张**，新地图在大厅显示各自预览图与标题。
+- **导入地图运行系统**
+  - 新增 `src/imported-arenas.js`：加载 `scene.glb`、碰撞数据、出生点/路线数据，设置每张地图的全景背景、环境光照与雾效。
+  - 新增 `src/imported-collision.js`：基于三角网格的地面、落脚点、天花板、空间占用和射线碰撞检测。
+  - 新增 `src/arena-routing.js`：为导入地图提供节点寻路，并为原版箱体地图生成可行走路径，支持 AI 跨层追击。
+  - 新增 `src/stadium-platform.js`：欧陆球场看台、护栏、楼梯、灯架与设备箱的可视化模型及对应碰撞。
+  - 主循环增加导入地图碰撞、落地保护、出生朝向与 AWP 兼容处理。
+- **两种新僵尸外观**
+  - `zombie-shambler`（xqspx）：适配 Idle/Walk 动画并生成奔跑变化。
+  - `zombie-hollow`（πRat）：添加基于网格 Morph 的行走摇摆及 Attack/Hit/Death 等程序化动画。
+- **环境素材**
+  - 新增三张 Poly Haven 全景环境贴图，分别用于环形基地、战时运河城和欧陆球场。
+
+### 变更与清理
+
+- `credits.html` 增加三张地图、两种僵尸及 Poly Haven 全景素材的作者、来源和许可说明。
+- 仅保留实际使用的 `canal`、`ring`、`stadium` 三个导入地图目录，清理未使用的候选地图资源与临时数据。
+- 更新 README 的地图、导入系统、新僵尸、项目结构和许可说明。
+- `package.json` 版本号由 `1.1.0` 更新为 `1.2.0`。
+
+### 素材授权说明
+
+- 环形基地来源：*Halo 3 Map - retextured and remodelled [4k PBR]* · abhayexe，标注为 Sketchfab Standard，公开再分发前请以 Sketchfab 条款为准。
+- 战时运河城来源：*WW2 - City Scene* · Robin Vandenberghe，CC BY 4.0。
+- 欧陆球场来源：*Euro Arena Soccer Stadium (Euro 2020)* · alplaleli，CC BY 4.0。
+- 新僵尸模型来源：*Zombie (Game Ready / LowPoly / PSX / PS2)* · xqspx，CC BY 4.0；*Zombie* · πRat，CC BY 4.0。
+- 环境全景来自 Poly Haven，CC0；AWP 模型授权仍见 v1.1.0。
+
 ## v1.1.0 · 2027-01-01
 
 ### 新增

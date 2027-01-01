@@ -8,8 +8,11 @@ import { createEnglishChallenge } from './english-challenge.js';
 import { adjustWeaponLevel, weaponLevels } from './weapon-levels.js';
 import { buildMercenary, mercenaries } from './mercenary.js';
 import { createDetailedWeapon, detailedActor, loadRefinedArt, makeStudioLighting, protectRefinedResources, zombieAppearances } from './refined-art.js';
+import {boxArenaRoute} from './arena-routing.js';
+import { importedMaps, loadImportedArena, buildImportedArena } from './imported-arenas.js';
 const assets={}; const loader=new GLTFLoader();
 async function loadRoundAssets(){
+  await loadImportedArena(selectedMap);
   const fallback=await loadRefinedArt(selectedMap,equippedWeapon());
   await Promise.all(fallback.filter(key=>!assets[key]).map(async key=>{
     try{assets[key]=await loader.loadAsync('/assets/'+key+'-animated.glb');}
@@ -39,6 +42,7 @@ app.innerHTML=`<main class="station hidden" id="lobby">
           <button class="map-choice" data-map="depot">仓储区</button>
           <button class="map-choice" data-map="ruins">遗迹基地</button>
           <button class="map-choice" data-map="excavation">深井转运站</button>
+          ${Object.entries(importedMaps).map(([id,name])=>`<button class="map-choice" data-map="${id}">${name}</button>`).join('')}
         </div>
         <div id="map-description"></div>
         <dl class="room-config">
@@ -91,6 +95,9 @@ const maps = {
   ruins: {title:'沙漠遗迹基地',subtitle:'砂岩街巷 · 中央高台', background:0xb6a997, sky:0xe7eaf0, bounce:0xa0947e, ambient:1.62, sun:0xffe8cc, direct:2.62, sunPosition:[-22,19,10], fog:[26,74]},
   excavation: {title:'深井转运站',subtitle:'三层装卸台 · 横向铁桥 · 桥下通道', background:0x3d4343, sky:0xd6deea, bounce:0x66615c, ambient:1.42, sun:0xe0e6ed, direct:1.13, sunPosition:[-9,19,10], fog:[20,59]}
 };
+for(const [id,title] of Object.entries(importedMaps)){
+  maps[id]={...maps.depot,title,subtitle:'经典感染 · '+title,fog:[45,110]};
+}
 document.querySelectorAll('.map-choice').forEach(button => button.onclick=()=>{
   selectedMap=button.dataset.map;
   const map=maps[selectedMap];
@@ -100,6 +107,7 @@ document.querySelectorAll('.map-choice').forEach(button => button.onclick=()=>{
   });
   document.querySelector('.mapname').textContent=map.title;
   document.querySelector('.preview').dataset.map=selectedMap;
+  document.querySelector('.preview').style.backgroundImage=importedMaps[selectedMap]?'linear-gradient(0deg,#080c0eaa,transparent 60%),url(/assets/imported/'+selectedMap+'/preview.jpg)':'';
   document.querySelector('#map-description').textContent=map.subtitle;
 });
 document.querySelector('[data-map="excavation"].map-choice').click();
@@ -453,9 +461,14 @@ function overlapsFootprint(x,z,box,r){
   return x+r>box.min.x && x-r<box.max.x && z+r>box.min.z && z-r<box.max.z;
 }
 
+function nearbyBoxes(x,z,r){
+  return arena.queryBoxes?.(x-r,z-r,x+r,z+r)??arena.colliders;
+}
+
 function openAt(actor,x,y,z) {
   const size=actorSize(actor);
-  if(arena.colliders.some(box=>overlapsFootprint(x,z,box,size.radius) && y<box.max.y-.001 && y+size.height>box.min.y+.001))return false;
+  if(arena.geometry&&!arena.geometry.clear(x,y,z,size.radius,size.height))return false;
+  if(!arena.geometry&&nearbyBoxes(x,z,size.radius).some(box=>overlapsFootprint(x,z,box,size.radius) && y<box.max.y-.001 && y+size.height>box.min.y+.001))return false;
   return !actors.some(other=>{
     if(other===actor||other.down||other.eliminated)return false;
     const otherSize=actorSize(other);
@@ -472,10 +485,14 @@ function walk(actor,dx,dz){
     for(const [sx,sz] of [[dx/steps,0],[0,dz/steps]]){
       if(!sx&&!sz)continue;
       const x=pos.x+sx, z=pos.z+sz;
+      if(arena.geometry&&actor.grounded){
+        const top=arena.geometry.foothold(x,z,pos.y+.48,pos.y-.52,radius);
+        if(Number.isFinite(top)&&openAt(actor,x,top,z)){pos.set(x,top,z);continue;}
+      }
       if(openAt(actor,x,pos.y,z)){pos.x=x;pos.z=z;continue;}
       if(!actor.grounded)continue;
       let top=pos.y;
-      for(const box of arena.colliders){
+      for(const box of nearbyBoxes(x,z,radius)){
         if(box.max.y<=pos.y+stepHeight && overlapsFootprint(x,z,box,radius)) top=Math.max(top,box.max.y);
       }
       if(top>pos.y+.002 && openAt(actor,x,top,z))pos.set(x,top,z);
@@ -505,20 +522,25 @@ function gravity(actor,dt){
   let next=pos.y+actor.vertical*dt;
   actor.grounded=false;
   if(actor.vertical<=0){
-    let floor=0;
+    let floor=arena.geometry?arena.geometry.foothold(pos.x,pos.z,pos.y+.006,next-.01,radius):0;
     actor.floorSurface='concrete';
-    for(const box of arena.colliders){
+    for(const box of nearbyBoxes(pos.x,pos.z,radius)){
       if(box.max.y>floor && box.max.y<=pos.y+.002 && overlapsFootprint(pos.x,pos.z,box,radius)){
         floor=box.max.y;
         actor.floorSurface=box.surface;
       }
     }
+    if(arena.geometry&&next< -12){pos.copy(chooseSpawn(actor));actor.vertical=0;actor.grounded=true;return;}
     if(next<=floor){
       if(actor.vertical < -3.5 && !actor.down)movementSound(actor,'land',.72);
       next=floor;actor.vertical=0;actor.grounded=true;
     }
   }else{
-    for(const box of arena.colliders){
+    if(arena.geometry){
+      const roof=arena.geometry.ceiling(pos.x,pos.z,pos.y+height-.001,next+height,radius);
+      if(Number.isFinite(roof)){next=roof-height-.002;actor.vertical=0;}
+    }
+    for(const box of nearbyBoxes(pos.x,pos.z,radius)){
       const ceiling=box.min.y-height;
       if(ceiling>=pos.y-.001 && next>=ceiling && overlapsFootprint(pos.x,pos.z,box,radius)){
         next=ceiling;actor.vertical=0;
@@ -533,9 +555,12 @@ function aimAt(actor,height=1.25){
 }
 
 function mapHit(origin,direction,maxDistance){
+  if(arena.geometry)return arena.geometry.trace(origin,direction,maxDistance);
   hitRay.set(origin,direction);
   let best=null, range=maxDistance;
-  for(const box of arena.colliders){
+  const endX=origin.x+direction.x*maxDistance,endZ=origin.z+direction.z*maxDistance;
+  const candidates=arena.queryBoxes?.(Math.min(origin.x,endX),Math.min(origin.z,endZ),Math.max(origin.x,endX),Math.max(origin.z,endZ))??arena.colliders;
+  for(const box of candidates){
     const hit=hitRay.intersectBox(box,point);
     if(!hit)continue;
     const distance=hit.distanceTo(origin);
@@ -549,6 +574,7 @@ function mapHit(origin,direction,maxDistance){
 }
 
 function surfaceNormal(impact){
+  if(impact.normal)return impact.normal;
   const normal=new THREE.Vector3();
   if(!impact.box)return normal.set(0,1,0);
   let nearest=Infinity;
@@ -776,7 +802,7 @@ function respawn(actor) {
 }
 
 function chooseSpawn(actor){
-  const candidates=arena.spawns.map(([x,z])=>new THREE.Vector3(x,0,z));
+  const candidates=arena.spawns.map(p=>p.length===3?new THREE.Vector3(...p):new THREE.Vector3(p[0],0,p[1]));
   candidates.sort((a,b)=>nearestActor(b,actor)-nearestActor(a,actor));
   const safe=candidates.find(p=>openAt(actor,p.x,p.y,p.z));
   return safe || arena.start;
@@ -905,12 +931,40 @@ function botStep(actor,dt,elapsed){
     actor.rethink=2+Math.random()*2;
   }
 
+  // Keep following the stairs even when the target becomes visible through the railing.
+  const differentLevel=enemy&&Math.abs(pos.y-enemy.position.y)>.63;
+  const pursue=enemy&&speed>0&&(!visible||(!actor.human&&(differentLevel||actor.path?.length&&distance>2)));
+  if(pursue){
+    actor.routeTime=(actor.routeTime??0)-elapsed;
+    const movedGoal=!actor.routeGoal||actor.routeGoal.distanceToSquared(enemy.position)>1.4;
+    if(actor.routeEnemy!==enemy||!actor.path||actor.routeTime<=0&&(movedGoal||!actor.path.length||actor.routeBlocked)){
+      actor.path=arena.route(pos,enemy.position);
+      actor.routeGoal=enemy.position.clone();
+      actor.routeEnemy=enemy;
+      actor.routeTime=.8;
+      actor.routeBlocked=false;
+    }
+    while(actor.path.length){
+      const [x,y,z]=actor.path[0];
+      if(Math.hypot(x-pos.x,z-pos.z)>.13||Math.abs(y-pos.y)>.44)break;
+      actor.path.shift();
+    }
+    if(actor.path.length){
+      const [x,,z]=actor.path[0];
+      heading=Math.atan2(x-pos.x,z-pos.z);
+      speed=Math.min(speed,Math.hypot(x-pos.x,z-pos.z)/Math.max(.001,dt));
+    }
+  }else{
+    actor.path=null;
+    actor.routeEnemy=null;
+  }
   if(actor.hitStun>0)speed*=.19;
   if(speed>0){
     const trying=actor.detourTime>0?heading+actor.detour:heading;
     walk(actor,Math.sin(trying)*speed*dt,Math.cos(trying)*speed*dt);
     actor.detourTime=Math.max(0,(actor.detourTime||0)-dt);
     if(Math.hypot(pos.x-oldX,pos.z-oldZ)<speed*dt*.22 && actor.detourTime===0){
+      actor.routeBlocked=true;
       actor.detour=(Math.random()<.5?-1:1)*(1.05+Math.random()*.9);
       actor.detourTime=.55+Math.random()*.85;
       if(!enemy)actor.patrol+=actor.detour;
@@ -1162,7 +1216,8 @@ function reset(){
   const weaponKey=new THREE.DirectionalLight(0xc9e5ff,.66);
   weaponKey.position.set(-2,3,1);
   viewScene.add(weaponKey);
-  arena=buildArena(scene,renderer,selectedMap);
+  arena=importedMaps[selectedMap]?buildImportedArena(scene,selectedMap):buildArena(scene,renderer,selectedMap);
+  if(!arena.route)arena.route=boxArenaRoute(arena.colliders);
   effects=createCombatEffects(scene,viewScene);
 
   gun=new THREE.Group();
@@ -1196,7 +1251,7 @@ function reset(){
   for(const name of names.slice(1))actors.push(actorAt(name,chooseSpawn().clone()));
 
   timer=prepareSeconds; phase=0; ammo=roundWeapon.capacity; reload=0; cooldown=0; recoil=0; feedTime=0; shotsFired=0; mutationTime=0; hitKick=0;
-  yaw=0; pitch=0; stride=0; slashTime=0; slashSide=0; ended=false;
+  yaw=arena.facing??0; pitch=0; stride=0; slashTime=0; slashSide=0; ended=false;
   keys.clear();
   mouseDown=false;
   hud.classList.remove('mutated','mother');
@@ -1215,6 +1270,7 @@ function reset(){
   for(const selector of ['.infection-vignette','.slash-fx','.mutation-alert','.damage-direction','.respawn-pulse'])hud.querySelector(selector).classList.remove('playing');
   byId('feed').textContent='';
   camera.position.copy(player.position).add(new THREE.Vector3(0,actorSize(player).eye,0));
+  camera.rotation.set(0,yaw,0,'YXZ');
   byId('overlayTitle').textContent='准备进入战场';
   byId('overlayText').innerHTML=originalInstructions+(roundWeapon.zoom?'<br>AWP · 右键切换 4 倍镜 · 开火自动退镜':'');
   resumeButton.textContent='进入战场　›';
@@ -1310,7 +1366,7 @@ document.addEventListener('keydown',event=>{
   if(event.code==='Space'){
     event.preventDefault();
     if(!event.repeat && player.grounded && !player.down){
-      player.vertical=6.7;
+      player.vertical=arena.geometry?8:6.7;
       player.grounded=false;
       combatSound('jump',.44);
     }
